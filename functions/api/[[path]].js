@@ -1,7 +1,8 @@
 // All of the site's server code: one router for /api/*.
 // Storage: Cloudflare D1 (binding DB). Customer data lives only there, never in git.
 import { buildPushPayload } from '@block65/webcrypto-web-push';
-import { SEED_ITEMS, DEFAULT_SETTINGS, CATEGORIES } from '../_lib/seed.js';
+import { SEED_ITEMS, DEFAULT_SETTINGS, CATEGORIES, GALLERY_SEED, GALLERY_TAGS } from '../_lib/seed.js';
+import { eventsFromIcs, ordersToIcs } from '../_lib/gcal.js';
 
 const STATUSES = ['enquiry', 'awaiting_payment', 'payment_claimed', 'paid', 'baking', 'sent', 'delivered', 'cancelled'];
 const ACTIVE = STATUSES.filter((s) => s !== 'cancelled');
@@ -62,12 +63,18 @@ async function ensureDb(db) {
         db.prepare(`CREATE INDEX IF NOT EXISTS orders_date ON orders (delivery_date)`),
         db.prepare(`CREATE TABLE IF NOT EXISTS days (date TEXT PRIMARY KEY, loads REAL, closed INTEGER)`),
         db.prepare(`CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, sub TEXT, created_at TEXT)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS gallery (id TEXT PRIMARY KEY, src TEXT, photo_id TEXT, caption TEXT, tag TEXT, sort INTEGER, created_at TEXT)`),
       ]);
       const { n } = await db.prepare('SELECT COUNT(*) AS n FROM items').first();
       if (!n) {
         await db.batch(SEED_ITEMS.map((it) => upsertItemStmt(db, it)));
       }
       await db.batch(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').bind(k, v)));
+      const g = await db.prepare('SELECT COUNT(*) AS n FROM gallery').first();
+      if (!g.n) {
+        const t = nowIso();
+        await db.batch(GALLERY_SEED.map(([src, caption, tag], i) => db.prepare('INSERT INTO gallery (id, src, photo_id, caption, tag, sort, created_at) VALUES (?, ?, NULL, ?, ?, ?, ?)').bind('g' + (i + 1), src, caption, tag, 1000 - i, t)));
+      }
     })().catch((e) => {
       ready = null;
       throw e;
@@ -124,6 +131,36 @@ function publicOrder(o, s) {
     pay: { upi_id: s.upi_id || '', upi_name: s.upi_name || '', upi_qr: s.upi_qr || '' },
     whatsapp_number: s.whatsapp_number,
   };
+}
+
+// ---------- gallery + counter ----------
+async function getGallery(db) {
+  const { results } = await db.prepare('SELECT * FROM gallery ORDER BY sort DESC, created_at DESC').all();
+  return results.map((r) => ({ id: r.id, url: r.photo_id ? `/api/img/${r.photo_id}` : r.src, caption: r.caption || '', tag: r.tag || 'Other', sort: r.sort }));
+}
+async function ordersDelivered(db, s) {
+  const { n } = await db.prepare("SELECT COUNT(*) AS n FROM orders WHERE status = 'delivered'").first();
+  return Math.max(0, Math.round(Number(s.orders_before_site) || 0)) + n;
+}
+
+// Google Calendar (secret iCal address) → events, cached a few minutes per worker instance.
+const icsCache = new Map();
+async function googleEvents(s, from, to) {
+  const src = (s.gcal_ics_url || '').trim();
+  if (!src) return { connected: false, events: [] };
+  try {
+    let hit = icsCache.get(src);
+    if (!hit || Date.now() - hit.at > 5 * 60 * 1000) {
+      const res = await fetch(src, { headers: { accept: 'text/calendar' }, signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error(`Google Calendar answered ${res.status}. Check the secret address in Settings.`);
+      hit = { at: Date.now(), text: await res.text() };
+      if (!hit.text.includes('BEGIN:VCALENDAR')) throw new Error("That address didn't return a calendar. Use the 'Secret address in iCal format'.");
+      icsCache.set(src, hit);
+    }
+    return { connected: true, events: eventsFromIcs(hit.text, from, to) };
+  } catch (e) {
+    return { connected: true, events: [], error: e && e.message ? e.message : 'Could not read Google Calendar' };
+  }
 }
 
 // ---------- capacity ----------
@@ -303,11 +340,14 @@ export async function onRequest(context) {
 
     // ---- public ----
     if (method === 'GET' && path === '/menu') {
-      const [items, s] = await Promise.all([getItems(db), getSettings(db)]);
+      const [items, s, gallery] = await Promise.all([getItems(db), getSettings(db), getGallery(db)]);
       return json({
         categories: CATEGORIES,
         items,
+        gallery,
+        gallery_tags: GALLERY_TAGS,
         config: {
+          orders_delivered: await ordersDelivered(db, s),
           whatsapp_number: s.whatsapp_number,
           lead_days: Number(s.lead_days || 1),
           max_days_ahead: Number(s.max_days_ahead || 45),
@@ -370,6 +410,8 @@ export async function onRequest(context) {
         diet: clean(body.diet, 120),
         message: clean(body.message, 120),
         details: clean(body.details, 1000),
+        like: clean(body.like, 120),
+        like_img: /^\/(img|api\/img)\/[A-Za-z0-9._-]+$/.test(String(body.like_img || '')) ? body.like_img : '',
       };
       if (!custom.details && !custom.occasion) throw new Error('Tell us a little about the cake you want.');
       const id = await newOrderId(db);
@@ -415,6 +457,17 @@ export async function onRequest(context) {
         o.payment_ref = ref;
         return json({ order: publicOrder(o, s) });
       }
+    }
+
+    // Orders as a calendar Manju can subscribe to in Google Calendar: /api/calendar/<secret key>.ics
+    if (method === 'GET' && (m = path.match(/^\/calendar\/([a-z0-9]{24})\.ics$/))) {
+      const s = await getSettings(db);
+      if (!s.ics_key || !safeEqual(m[1], s.ics_key)) return new Response('Not found', { status: 404 });
+      const { results } = await db
+        .prepare(`SELECT * FROM orders WHERE status != 'cancelled' AND delivery_date BETWEEN ? AND ? ORDER BY delivery_date`)
+        .bind(addDays(istToday(), -30), addDays(istToday(), 120))
+        .all();
+      return new Response(ordersToIcs(results.map(parseOrder), url.origin), { headers: { 'content-type': 'text/calendar; charset=utf-8', 'cache-control': 'no-store' } });
     }
 
     if (method === 'GET' && path === '/push/key') {
@@ -474,6 +527,70 @@ export async function onRequest(context) {
       }
 
       if (method === 'GET' && path === '/admin/me') return json({ ok: true });
+
+      if (method === 'GET' && path === '/admin/stats') {
+        const today = istToday();
+        const monday = addDays(today, -((new Date(today + 'T00:00:00Z').getUTCDay() + 6) % 7));
+        const q = (sql, ...b) => db.prepare(sql).bind(...b).first();
+        const [check, open, dueToday, week, month, delivered] = await Promise.all([
+          q("SELECT COUNT(*) AS n FROM orders WHERE status IN ('payment_claimed','enquiry')"),
+          q("SELECT COUNT(*) AS n FROM orders WHERE status IN ('enquiry','awaiting_payment','payment_claimed','paid','baking','sent')"),
+          q("SELECT COUNT(*) AS n FROM orders WHERE delivery_date = ? AND status NOT IN ('cancelled','enquiry')", today),
+          q("SELECT COUNT(*) AS n FROM orders WHERE delivery_date BETWEEN ? AND ? AND status NOT IN ('cancelled','enquiry')", monday, addDays(monday, 6)),
+          q("SELECT COUNT(*) AS n, COALESCE(SUM(subtotal), 0) AS total FROM orders WHERE substr(delivery_date, 1, 7) = ? AND status IN ('paid','baking','sent','delivered')", today.slice(0, 7)),
+          q("SELECT COUNT(*) AS n FROM orders WHERE status = 'delivered'"),
+        ]);
+        return json({ to_check: check.n, open: open.n, today: dueToday.n, this_week: week.n, month_orders: month.n, month_total: month.total, delivered: delivered.n });
+      }
+
+      if (path === '/admin/gallery' && method === 'GET') return json({ gallery: await getGallery(db), tags: GALLERY_TAGS });
+      if (path === '/admin/gallery' && method === 'POST') {
+        const type = request.headers.get('content-type') || '';
+        if (!/^image\/(jpeg|webp|png)$/.test(type)) return bad('Send a JPEG, WebP or PNG image');
+        const buf = await request.arrayBuffer();
+        if (buf.byteLength > 900 * 1024) return bad('Photo is too large (max 900 KB after resizing)');
+        const caption = clean(url.searchParams.get('caption') || '', 120);
+        const tag = GALLERY_TAGS.includes(url.searchParams.get('tag')) ? url.searchParams.get('tag') : 'Other';
+        const top = await db.prepare('SELECT COALESCE(MAX(sort), 0) AS s FROM gallery').first();
+        const id = 'g' + randStr(8, 'abcdefghijkmnpqrstuvwxyz23456789');
+        const pid = 'gal-' + randStr(8, 'abcdefghijkmnpqrstuvwxyz23456789');
+        const t = nowIso();
+        await db.batch([
+          db.prepare('INSERT INTO photos (id, mime, data, created_at) VALUES (?, ?, ?, ?)').bind(pid, type, buf, t),
+          db.prepare('INSERT INTO gallery (id, src, photo_id, caption, tag, sort, created_at) VALUES (?, NULL, ?, ?, ?, ?, ?)').bind(id, pid, caption, tag, top.s + 1, t),
+        ]);
+        return json({ id });
+      }
+      if ((m = path.match(/^\/admin\/gallery\/(g[a-z0-9]+)$/))) {
+        const row = await db.prepare('SELECT * FROM gallery WHERE id = ?').bind(m[1]).first();
+        if (!row) return bad('Photo not found', 404);
+        if (method === 'PUT') {
+          const top = body.top ? (await db.prepare('SELECT COALESCE(MAX(sort), 0) AS s FROM gallery').first()).s + 1 : row.sort;
+          await db
+            .prepare('UPDATE gallery SET caption = ?, tag = ?, sort = ? WHERE id = ?')
+            .bind(body.caption !== undefined ? clean(body.caption, 120) : row.caption, GALLERY_TAGS.includes(body.tag) ? body.tag : row.tag, top, row.id)
+            .run();
+          return json({ ok: true });
+        }
+        if (method === 'DELETE') {
+          await db.batch([db.prepare('DELETE FROM gallery WHERE id = ?').bind(row.id), ...(row.photo_id ? [db.prepare('DELETE FROM photos WHERE id = ?').bind(row.photo_id)] : [])]);
+          return json({ ok: true });
+        }
+      }
+
+      if (method === 'GET' && path === '/admin/calendar') {
+        const month = /^\d{4}-\d{2}$/.test(url.searchParams.get('month') || '') ? url.searchParams.get('month') : istToday().slice(0, 7);
+        const from = month + '-01';
+        const days = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)), 0)).getUTCDate();
+        const to = addDays(from, days - 1);
+        const s = await getSettings(db);
+        const [cap, rows, google] = await Promise.all([
+          capacity(db, s, from, days),
+          db.prepare(`SELECT * FROM orders WHERE delivery_date BETWEEN ? AND ? AND status != 'cancelled' ORDER BY delivery_date, created_at`).bind(from, to).all(),
+          googleEvents(s, from, to),
+        ]);
+        return json({ month, today: istToday(), capacity: cap, orders: rows.results.map(parseOrder), google });
+      }
 
       if (method === 'GET' && path === '/admin/orders') {
         const view = url.searchParams.get('view') || 'open';
@@ -587,15 +704,22 @@ export async function onRequest(context) {
       }
 
       if (path === '/admin/settings') {
-        const editable = ['upi_id', 'upi_name', 'upi_qr', 'whatsapp_number', 'lead_days', 'loads_per_day', 'max_days_ahead', 'notice', 'callmebot_phone', 'callmebot_key'];
+        const editable = ['upi_id', 'upi_name', 'upi_qr', 'whatsapp_number', 'lead_days', 'loads_per_day', 'max_days_ahead', 'notice', 'callmebot_phone', 'callmebot_key', 'orders_before_site', 'gcal_ics_url'];
         if (method === 'GET') {
           const s = await getSettings(db);
           const { n } = await db.prepare('SELECT COUNT(*) AS n FROM push_subs').first();
-          return json({ settings: Object.fromEntries(editable.map((k) => [k, s[k] ?? ''])), push_devices: n });
+          let key = s.ics_key;
+          if (!key) {
+            key = randStr(24, 'abcdefghijkmnpqrstuvwxyz23456789');
+            await putSetting(db, 'ics_key', key).run();
+          }
+          return json({ settings: Object.fromEntries(editable.map((k) => [k, s[k] ?? ''])), push_devices: n, orders_calendar_url: `${url.origin}/api/calendar/${key}.ics` });
         }
         if (method === 'PUT') {
           // upi_qr = the text inside the shop's own Google Pay QR (upi://pay?pa=…&mc=…). Payments then go to the shop account.
           if (body.upi_qr && !/^upi:\/\/pay\?(.*&)?pa=/i.test(String(body.upi_qr).trim())) return bad("That doesn't look like UPI QR text. It should start with upi://pay?");
+          if (body.gcal_ics_url && !/^https:\/\/\S+$/i.test(String(body.gcal_ics_url).trim())) return bad("Paste the calendar's secret address. It starts with https://");
+          if (body.orders_before_site !== undefined && !/^\d{0,6}$/.test(String(body.orders_before_site).trim())) return bad('Orders before the website should be a number.');
           const stmts = editable.filter((k) => k in body).map((k) => db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, clean(String(body[k] ?? ''), 300)));
           if (stmts.length) await db.batch(stmts);
           return json({ ok: true });

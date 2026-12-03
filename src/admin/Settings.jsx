@@ -86,6 +86,7 @@ export default function Settings({ onLogout }) {
   const menu = useMenu();
   const [s, setS] = useState(null);
   const [devices, setDevices] = useState(0);
+  const [calUrl, setCalUrl] = useState('');
   const [msg, setMsg] = useState(null);
   const [err, setErr] = useState(null);
   const load = () =>
@@ -93,6 +94,7 @@ export default function Settings({ onLogout }) {
       .then((d) => {
         setS(d.settings);
         setDevices(d.push_devices);
+        setCalUrl(d.orders_calendar_url || '');
       })
       .catch((e) => setErr(e.message));
   useEffect(() => {
@@ -160,6 +162,28 @@ export default function Settings({ onLogout }) {
             <span>Banner at the top of the site</span>
             <textarea className="input" rows="2" value={s.notice} onChange={(e) => set({ notice: e.target.value })} />
           </label>
+          {field('orders_before_site', 'Orders you delivered before this website (optional)', { inputMode: 'numeric', placeholder: '0' })}
+          <p className="small muted" style={{ margin: 0 }}>The home page shows this number plus the orders marked delivered here, e.g. "🎂 250 orders delivered". Use your real count.</p>
+        </section>
+
+        <section className="card stack">
+          <h2 style={{ margin: 0 }}>Google Calendar</h2>
+          <b style={{ color: 'var(--ink)' }}>1. See your Google Calendar in the Calendar tab</b>
+          <p className="small muted" style={{ margin: 0 }}>
+            Invites from Gmail (Swiggy, events, calls) land in your Google Calendar. To show them here: open Google Calendar on a computer → ⚙ Settings → under "Settings for my calendars" click your calendar → "Integrate calendar" → copy the <b>Secret address in iCal format</b> → paste it below → Save. Keep this address private.
+          </p>
+          <label className="field">
+            <span className="small">Secret address in iCal format</span>
+            <input className="input" type="url" placeholder="https://calendar.google.com/calendar/ical/…/basic.ics" value={s.gcal_ics_url} onChange={(e) => set({ gcal_ics_url: e.target.value.trim() })} autoCapitalize="off" autoCorrect="off" spellCheck="false" />
+          </label>
+          <b style={{ color: 'var(--ink)', marginTop: 6 }}>2. See your orders in Google Calendar (optional)</b>
+          <p className="small muted" style={{ margin: 0 }}>
+            In Google Calendar on a computer: next to "Other calendars" click + → "From URL" → paste this link → "Add calendar". Google refreshes it on its own schedule (often every 12–24 hours), so the Calendar tab here is the up-to-date view.
+          </p>
+          <div className="copy">
+            <code style={{ fontSize: '0.78rem' }}>{calUrl}</code>
+            <button type="button" className="btn mint small" onClick={() => navigator.clipboard && navigator.clipboard.writeText(calUrl).then(() => setMsg('Link copied'), () => {})}>Copy</button>
+          </div>
         </section>
 
         <section className="card stack">

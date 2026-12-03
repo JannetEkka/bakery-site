@@ -4,18 +4,14 @@
 // perLoad numbers are first guesses; Mom can change them in Admin → Menu.
 
 const one = (price, perLoad) => [{ id: 'std', label: '', price, perLoad }];
-const sizes = (perLoads) => [
-  { id: '150g', label: '150 g', price: null, perLoad: perLoads[0] },
-  { id: '250g', label: '250 g', price: null, perLoad: perLoads[1] },
-  { id: '500g', label: '500 g', price: null, perLoad: perLoads[2] },
-];
+const half = (price) => [{ id: '500g', label: '500 g', price, perLoad: 3 }]; // three 500 g cakes per oven load
 const muffin = [
   { id: 'large', label: 'Large', price: 150, perLoad: 6 },
   { id: 'mini', label: 'Mini', price: 40, perLoad: 12 },
 ];
 
 export const CATEGORIES = [
-  { id: 'christmas', name: 'Christmas Plum Cakes', blurb: 'Dry cakes for Christmas, in 150 g, 250 g and 500 g.' },
+  { id: 'christmas', name: 'Christmas Cakes', blurb: 'Rum and plum cakes for Christmas, 500 g each.' },
   { id: 'loaves', name: 'Pound Cakes', blurb: 'Loaf cakes, baked to order.' },
   { id: 'sweet', name: 'Sweet Treats', blurb: 'Muffins, cookies, cheesecake and chocolates.' },
   { id: 'savoury', name: 'Savoury', blurb: 'Bakes, momos, chops and sandwiches.' },
@@ -24,9 +20,10 @@ export const CATEGORIES = [
 
 // [id, category, name, variants, extra]
 const rows = [
-  ['classic-plum-cake', 'christmas', 'Classic Plum Cake', sizes([9, 6, 3]), { featured: 1 }],
-  ['alcohol-free-plum-cake', 'christmas', 'Alcohol-Free Plum Cake', sizes([9, 6, 3]), { featured: 1, tags: ['alcohol-free'] }],
-  ['eggless-plum-cake', 'christmas', 'Eggless Plum Cake', sizes([9, 6, 3]), { featured: 1, tags: ['eggless'] }],
+  // Prices and descriptions from Manju's Christmas Cake Menu (Dec 2026): 1/2 kg each.
+  ['christmas-rum-cake', 'christmas', 'Classic Christmas Rum Cake', half(1000), { featured: 1, description: 'Rich, moist and flavourful cake with assorted nuts and dried fruits soaked in premium rum.', note: 'Contains rum.' }],
+  ['alcohol-free-plum-cake', 'christmas', 'Alcohol-Free Plum Cake', half(700), { featured: 1, tags: ['alcohol-free'], description: 'A traditional Christmas delight with premium dried fruits and nuts.' }],
+  ['eggless-plum-cake', 'christmas', 'Alcohol-Free Eggless Plum Cake', half(750), { featured: 1, tags: ['eggless', 'alcohol-free'], description: 'A wholesome, eggless delight with assorted dry fruits.' }],
 
   ['vanilla-pound-cake', 'loaves', 'Vanilla Pound Cake (Loaf)', one(500, 3)],
   ['fruit-pound-cake', 'loaves', 'Fruit Pound Cake (Loaf)', one(600, 3), { featured: 1 }],
@@ -73,8 +70,8 @@ export const SEED_ITEMS = rows.map(([id, category, name, variants, extra = {}], 
   id,
   category,
   name,
-  description: '',
-  note: '',
+  description: extra.description || '',
+  note: extra.note || '',
   variants,
   diet: extra.diet || '',
   tags: extra.tags || [],
@@ -83,6 +80,21 @@ export const SEED_ITEMS = rows.map(([id, category, name, variants, extra = {}], 
   sort: i,
   photo_id: null,
 }));
+
+// Photos of Manju's real work for the public gallery. Screenshots were cropped to the cake; names of
+// children and a family photo in the background are blurred. More can be added from Admin → Photos.
+export const GALLERY_SEED = [
+  ['/img/cake-wedding.webp', 'Four-tier wedding cake with red roses', 'Weddings'],
+  ['/img/manju-communion.webp', 'Manju with a First Holy Communion cake', 'Celebrations'],
+  ['/img/christmas-box.webp', 'Christmas gift box with plum cakes', 'Hampers'],
+  ['/img/cake-confirmation.webp', 'Confirmation cake with fresh roses', 'Celebrations'],
+  ['/img/cake-chocolate-drip.webp', 'Chocolate drip birthday cake', 'Birthdays'],
+  ['/img/cake-birthday-gold.webp', 'Gold drip birthday cake with butterflies', 'Birthdays'],
+  ['/img/hamper.webp', 'Wooden gift hamper with jars', 'Hampers'],
+  ['/img/cake-fruit-birthday.webp', 'Fresh-fruit birthday cake', 'Birthdays'],
+  ['/img/cake-purple-drip.webp', 'Purple drip cake with a macaron', 'Birthdays'],
+];
+export const GALLERY_TAGS = ['Birthdays', 'Weddings', 'Celebrations', 'Hampers', 'Other'];
 
 export const DEFAULT_SETTINGS = {
   upi_id: '',
@@ -94,4 +106,6 @@ export const DEFAULT_SETTINGS = {
   notice: 'Christmas pre-orders are open! Pan-India shipping is coming soon.',
   callmebot_phone: '',
   callmebot_key: '',
+  orders_before_site: '0',
+  gcal_ics_url: '',
 };

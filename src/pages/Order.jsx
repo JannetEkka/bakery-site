@@ -86,6 +86,12 @@ export default function Order() {
             {order.custom.message && (<><dt>On the cake</dt><dd>{order.custom.message}</dd></>)}
             {order.custom.details && (<><dt>Details</dt><dd>{order.custom.details}</dd></>)}
           </dl>
+          {order.custom.like && (
+            <div className="row" style={{ marginTop: 10 }}>
+              {order.custom.like_img && <img src={order.custom.like_img} alt="" style={{ width: 56, height: 56, objectFit: 'cover', borderRadius: 10 }} />}
+              <span className="small">Like this one: <b>{order.custom.like}</b></span>
+            </div>
+          )}
         </section>
       )}
 

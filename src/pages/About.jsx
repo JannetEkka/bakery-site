@@ -24,8 +24,13 @@ export default function About() {
             <div className="fact"><b>Bakeflix</b><span className="small muted">Trained baker</span></div>
             <div className="fact"><b>FSSAI</b><span className="small muted">Lic. No. 22822039000395</span></div>
           </div>
+          <figure style={{ margin: '8px 0 0' }}>
+            <img src="/img/manju-communion.webp" alt="Manju beside a two-tier First Holy Communion cake with a gold chalice topper" loading="lazy" style={{ width: '100%', maxWidth: 380, borderRadius: 20, boxShadow: 'var(--shadow)' }} />
+            <figcaption className="small muted" style={{ marginTop: 6 }}>Manju with a First Holy Communion cake she made.</figcaption>
+          </figure>
           <div className="row wrap-row" style={{ marginTop: 8 }}>
             <Link className="btn" to="/menu">See the menu</Link>
+            <Link className="btn ghost" to="/gallery">Gallery</Link>
             <a className="btn ghost" href="https://www.instagram.com/divine__confections/" target="_blank" rel="noreferrer">
               <Icon.insta /> Follow on Instagram
             </a>

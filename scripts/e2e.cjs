@@ -37,9 +37,10 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   await page.getByRole('button', { name: /Add to cart · ₹300/ }).click();
   await page.waitForURL(/\/menu\?c=sweet/);
 
-  await page.goto(BASE + '/menu/classic-plum-cake');
-  await page.getByRole('heading', { name: /Classic Plum Cake/ }).waitFor();
-  assert(await page.getByText('price for this item is coming soon').count(), 'plum cake without price cannot be bought');
+  await page.goto(BASE + '/menu/christmas-rum-cake');
+  await page.getByRole('heading', { name: /Classic Christmas Rum Cake/ }).waitFor();
+  await page.getByText('₹1,000').first().waitFor();
+  assert(await page.getByText('Contains rum.').count(), 'rum cake shows ₹1,000 and says it contains rum');
 
   await page.goto(BASE + '/cart');
   await page.getByRole('heading', { name: 'Your cart' }).waitFor();
@@ -129,7 +130,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
 
   // ---- bake list + capacity ----
   await admin.goto(BASE + '/admin/bake');
-  await admin.getByRole('heading', { name: 'Bake list' }).waitFor();
+  await admin.getByRole('heading', { name: 'Calendar' }).waitFor(); log('ok old bake list link opens the calendar');
   await admin.screenshot({ path: OUT + '09-bake.png' });
 
   const avail = await (await page.request.get(BASE + '/api/availability')).json();
@@ -141,8 +142,11 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   assert(r.status() === 400 && /fully booked/.test((await r.json()).error), 'next order that day is refused: fully booked');
   r = await page.request.post(BASE + '/api/orders', { data: { ...body(1), delivery_date: avail.days[0].date.replace(/\d\d$/, (d) => String(Number(d) - 1).padStart(2, '0')) } });
   assert(r.status() === 400, 'same-day order refused');
-  r = await page.request.post(BASE + '/api/orders', { data: { items: [{ itemId: 'classic-plum-cake', variantId: '500g', qty: 1 }], delivery_date: avail.days[3].date, fulfilment: 'pickup', name: 'X', phone: '9000000001' } });
+  r = await admin.request.put(BASE + '/api/admin/items/test-no-price', { data: { name: 'Test no price', category: 'sweet', available: true, variants: [{ id: 'std', label: '', price: null, perLoad: 0 }] } });
+  assert(r.ok(), 'test item without a price created');
+  r = await page.request.post(BASE + '/api/orders', { data: { items: [{ itemId: 'test-no-price', variantId: 'std', qty: 1 }], delivery_date: avail.days[3].date, fulfilment: 'pickup', name: 'X', phone: '9000000001' } });
   assert(r.status() === 400 && /price/.test((await r.json()).error), 'item without price refused by server');
+  await admin.request.delete(BASE + '/api/admin/items/test-no-price');
   r = await page.request.post(BASE + '/api/orders', { data: { items: [{ itemId: 'fruit-pound-cake', variantId: 'std', qty: 1 }], delivery_date: avail.days[3].date, fulfilment: 'delivery', name: 'X', phone: '9000000001', address: 'Delhi', pincode: '110001' } });
   assert(r.status() === 400 && /West Bengal/.test((await r.json()).error), 'non-WB pincode refused by server');
   const anon = await request.newContext();
@@ -186,26 +190,97 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   await page.getByRole('link', { name: /Pay ₹1,800/ }).waitFor(); log('ok customer sees Pay ₹1,800');
 
   // ---- menu editing ----
-  await admin.goto(BASE + '/admin/menu/classic-plum-cake');
-  const prices = admin.getByLabel('Price');
-  await prices.nth(0).fill('250');
-  await prices.nth(1).fill('400');
-  await prices.nth(2).fill('750');
+  await admin.goto(BASE + '/admin/menu/christmas-rum-cake');
+  await admin.getByLabel('Price').first().fill('1100');
   await admin.getByRole('button', { name: 'Save' }).click();
   await admin.getByText('Saved').waitFor();
-  const menu = await (await page.request.get(BASE + '/api/menu')).json();
-  const plum = menu.items.find((i) => i.id === 'classic-plum-cake');
-  assert(plum.variants.map((v) => v.price).join() === '250,400,750', 'owner can set plum cake prices');
+  let menu = await (await page.request.get(BASE + '/api/menu')).json();
+  assert(menu.items.find((i) => i.id === 'christmas-rum-cake').variants[0].price === 1100, 'owner can change the rum cake price');
   await admin.goto(BASE + '/admin/menu');
   await admin.screenshot({ path: OUT + '11-admin-menu.png' });
   await admin.goto(BASE + '/admin/settings');
   await admin.getByRole('heading', { name: 'Settings' }).waitFor();
   await admin.screenshot({ path: OUT + '12-admin-settings.png', fullPage: true });
-  // reset the test price so it isn't mistaken for real
-  await admin.goto(BASE + '/admin/menu/classic-plum-cake');
-  for (let i = 0; i < 3; i++) await admin.getByLabel('Price').nth(i).fill('');
+  // put the real price back
+  await admin.goto(BASE + '/admin/menu/christmas-rum-cake');
+  await admin.getByLabel('Price').first().fill('1000');
   await admin.getByRole('button', { name: 'Save' }).click();
   await admin.getByText('Saved').waitFor();
+
+  // ---- order counter ----
+  r = await admin.request.put(BASE + '/api/admin/settings', { data: { orders_before_site: '120' } });
+  assert(r.ok(), 'counter start saved');
+  menu = await (await page.request.get(BASE + '/api/menu')).json();
+  assert(menu.config.orders_delivered === 121, 'counter = 120 before the site + 1 delivered here (' + menu.config.orders_delivered + ')');
+  await page.goto(BASE + '/');
+  await page.getByText('121 orders delivered').waitFor(); log('ok home shows 121 orders delivered');
+  r = await admin.request.put(BASE + '/api/admin/settings', { data: { orders_before_site: 'abc' } });
+  assert(r.status() === 400, 'counter must be a number');
+  await admin.request.put(BASE + '/api/admin/settings', { data: { orders_before_site: '0' } });
+
+  // ---- gallery: browse, filter, ask for one like this ----
+  await page.goto(BASE + '/gallery');
+  await page.locator('.tile').first().waitFor();
+  assert((await page.locator('.tile').count()) >= 9, 'gallery shows all 9 photos');
+  await page.screenshot({ path: OUT + '15-gallery.png' });
+  await page.getByRole('tab', { name: 'Hampers' }).click();
+  await page.waitForTimeout(200);
+  assert((await page.locator('.tile').count()) === 2, 'Hampers filter shows 2');
+  await page.locator('.tile').first().click();
+  await page.locator('.lightbox').waitFor();
+  await page.screenshot({ path: OUT + '16-lightbox.png' });
+  await page.getByRole('link', { name: 'Ask for one like this' }).click();
+  await page.getByRole('heading', { name: 'Request a gift hamper' }).waitFor();
+  await page.getByText('Like this one').waitFor(); log('ok "ask for one like this" opens the hamper request with the photo');
+  await page.locator('.seg button', { hasText: 'Pickup' }).click();
+  await page.getByLabel('Your name').fill('Gallery Tester');
+  await page.getByLabel('WhatsApp number').fill('9000000003');
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await page.waitForURL(/\/order\/DC-/);
+  const likeId = page.url().match(/DC-[A-Z0-9]{5}/)[0];
+  await page.getByText('Like this one:').waitFor();
+  await admin.goto(BASE + '/admin/orders/' + likeId);
+  await admin.getByText('Wants one like your gallery photo').waitFor(); log('ok owner sees which gallery photo the customer liked');
+
+  // ---- owner adds and removes a gallery photo ----
+  admin.on('dialog', (d) => d.accept());
+  await admin.goto(BASE + '/admin/photos');
+  await admin.getByRole('heading', { name: 'Photos' }).waitFor();
+  await admin.locator('input[type=file]').setInputFiles(require('path').join(__dirname, '../public/img/cake-wedding.webp'));
+  await admin.getByLabel('What is it? (optional)').fill('Test upload cake');
+  await admin.getByRole('button', { name: 'Add to gallery' }).click();
+  await admin.getByText('Photo added').waitFor();
+  menu = await (await page.request.get(BASE + '/api/menu')).json();
+  assert(menu.gallery[0].caption === 'Test upload cake' && menu.gallery[0].url.startsWith('/api/img/'), 'uploaded photo is first in the gallery');
+  const img = await page.request.get(BASE + menu.gallery[0].url);
+  assert(img.ok() && /image\//.test(img.headers()['content-type']), 'uploaded photo is served');
+  await admin.screenshot({ path: OUT + '17-admin-photos.png' });
+  await admin.locator('.card.flat', { has: admin.locator('input[value="Test upload cake"]') }).getByRole('button', { name: 'Remove' }).click();
+  await admin.getByText('Removed.').waitFor();
+  menu = await (await page.request.get(BASE + '/api/menu')).json();
+  assert(!menu.gallery.some((g) => g.caption === 'Test upload cake') && menu.gallery.length === 9, 'owner can remove a photo');
+
+  // ---- calendar + orders calendar feed ----
+  await admin.goto(BASE + '/admin/calendar');
+  await admin.getByRole('heading', { name: 'Calendar' }).waitFor();
+  const capDay = avail.days[2].date;
+  if (capDay.slice(0, 7) !== (await (await admin.request.get(BASE + '/api/admin/calendar')).json()).month) await admin.getByRole('button', { name: 'Next month' }).click();
+  await admin.getByRole('button', { name: new RegExp('^' + new Date(capDay + 'T00:00:00Z').toLocaleDateString('en-IN', { day: 'numeric', month: 'long', timeZone: 'UTC' }) + ':') }).click();
+  await admin.getByText('Cap Test').first().waitFor();
+  await admin.getByText('12× Vanilla Pound Cake').first().waitFor();
+  await admin.getByText('Not connected.').waitFor(); log('ok calendar day shows its orders; Google not connected yet');
+  await admin.screenshot({ path: OUT + '18-calendar.png', fullPage: true });
+  const st = await (await admin.request.get(BASE + '/api/admin/settings')).json();
+  assert(/\/api\/calendar\/[a-z0-9]{24}\.ics$/.test(st.orders_calendar_url), 'settings give an orders calendar link');
+  const feed = await page.request.get(st.orders_calendar_url.replace(/^https?:\/\/[^/]+/, BASE));
+  const ics = await feed.text();
+  assert(feed.ok() && ics.startsWith('BEGIN:VCALENDAR') && ics.includes('Pickup: Cap (unpaid)'), 'orders calendar feed lists the orders');
+  r = await page.request.get(BASE + '/api/calendar/aaaaaaaaaaaaaaaaaaaaaaaa.ics');
+  assert(r.status() === 404, 'orders calendar needs its secret link');
+  r = await admin.request.put(BASE + '/api/admin/settings', { data: { gcal_ics_url: 'http://insecure.example/cal.ics' } });
+  assert(r.status() === 400, 'Google Calendar address must be https');
+  const stats = await (await admin.request.get(BASE + '/api/admin/stats')).json();
+  assert(stats.delivered === 1 && stats.to_check >= 1, 'owner numbers: 1 delivered, requests waiting');
 
   await page.goto(BASE + '/about');
   await page.getByRole('heading', { name: 'Manju Rani Ekka' }).waitFor();

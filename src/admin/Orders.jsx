@@ -27,6 +27,7 @@ export default function Orders() {
   const af = useAdminFetch();
   const [view, setView] = useState('open');
   const [orders, setOrders] = useState(null);
+  const [stats, setStats] = useState(null);
   const [err, setErr] = useState(null);
   const load = useCallback(() => {
     af(`/admin/orders?view=${view}`)
@@ -35,6 +36,7 @@ export default function Orders() {
         setErr(null);
       })
       .catch((e) => setErr(e.message));
+    af('/admin/stats').then(setStats).catch(() => {});
   }, [view]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -59,6 +61,14 @@ export default function Orders() {
         <h1 style={{ margin: 0 }}>Orders</h1>
         <button className="btn ghost small" onClick={load}>Refresh</button>
       </div>
+      {stats && (
+        <div className="stats">
+          <div className={'stat' + (stats.to_check ? ' alert' : '')}><b>{stats.to_check}</b><span>Need you now</span></div>
+          <div className="stat"><b>{stats.today}</b><span>Due today</span></div>
+          <div className="stat"><b>{stats.this_week}</b><span>Due this week</span></div>
+          <div className="stat"><b>{stats.month_orders}</b><span>Paid this month · {rupees(stats.month_total)}</span></div>
+        </div>
+      )}
       <div className="tabs" style={{ margin: '14px 0' }}>
         <button className={view === 'open' ? 'active' : ''} onClick={() => setView('open')}>Open</button>
         <button className={view === 'done' ? 'active' : ''} onClick={() => setView('done')}>Done &amp; cancelled</button>

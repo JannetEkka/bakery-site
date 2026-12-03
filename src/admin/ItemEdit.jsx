@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useMenu } from '../lib.jsx';
 import { Icon, Photo } from '../components/ui.jsx';
 import { useAdminFetch } from './af.js';
+import { shrink } from './img.js';
 
 const TAGS = [
   ['speciality', 'Our speciality'],
@@ -11,19 +12,6 @@ const TAGS = [
   ['alcohol-free', 'Alcohol-free'],
   ['vegan', 'Vegan'],
 ];
-
-// Shrink a phone photo to max 1000px WebP/JPEG before upload, so it loads fast for customers.
-async function shrink(file) {
-  const bmp = await createImageBitmap(file);
-  const scale = Math.min(1, 1000 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement('canvas');
-  c.width = Math.round(bmp.width * scale);
-  c.height = Math.round(bmp.height * scale);
-  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
-  const blob = await new Promise((r) => c.toBlob(r, 'image/webp', 0.82));
-  if (blob && blob.type === 'image/webp') return blob;
-  return new Promise((r) => c.toBlob(r, 'image/jpeg', 0.82));
-}
 
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
 
@@ -89,7 +77,7 @@ export default function ItemEdit() {
     setBusy(true);
     setErr(null);
     try {
-      const blob = await shrink(file);
+      const blob = await shrink(file, 1000);
       const d = await af(`/admin/items/${id}/photo`, { method: 'POST', body: blob, raw: true, headers: { 'content-type': blob.type } });
       set({ photo_id: d.photo_id });
       menu.reload();

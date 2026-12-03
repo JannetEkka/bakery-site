@@ -1,6 +1,5 @@
 import { Link, NavLink } from 'react-router-dom';
 import { photoUrl, priceLabel, useCart, useMenu, useToast } from '../lib.jsx';
-import { CAKES } from '../gallery.js';
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
@@ -10,6 +9,8 @@ export const Icon = {
   cake: (p) => (<svg width="24" height="24" viewBox="0 0 24 24" {...S} {...p}><path d="M4 21h16v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2z" /><path d="M4 16c2 1.5 4 1.5 5.3 0 1.4 1.5 3.4 1.5 5.4 0 1.3 1.5 3.3 1.5 5.3 0" /><path d="M12 11V7" /><path d="M12 7c-1 0-1.5-.8-1.5-1.6S12 3 12 3s1.5 1.6 1.5 2.4S13 7 12 7z" /></svg>),
   bag: (p) => (<svg width="24" height="24" viewBox="0 0 24 24" {...S} {...p}><path d="M5 8h14l-1 13H6z" /><path d="M9 8V6a3 3 0 0 1 6 0v2" /></svg>),
   receipt: (p) => (<svg width="24" height="24" viewBox="0 0 24 24" {...S} {...p}><path d="M6 3h12v18l-3-2-3 2-3-2-3 2z" /><path d="M9 8h6M9 12h6" /></svg>),
+  calendar: (p) => (<svg width="24" height="24" viewBox="0 0 24 24" {...S} {...p}><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01" /></svg>),
+  photo: (p) => (<svg width="24" height="24" viewBox="0 0 24 24" {...S} {...p}><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="m21 16-5-5-9 9" /></svg>),
   heart: (p) => (<svg width="24" height="24" viewBox="0 0 24 24" {...S} {...p}><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" /></svg>),
   plus: (p) => (<svg width="20" height="20" viewBox="0 0 24 24" {...S} strokeWidth="2.4" {...p}><path d="M12 5v14M5 12h14" /></svg>),
   back: (p) => (<svg width="24" height="24" viewBox="0 0 24 24" {...S} {...p}><path d="M15 18 9 12l6-6" /></svg>),
@@ -157,15 +158,23 @@ export function Loading() {
   );
 }
 
-export function CakeGallery() {
+export function CakeGallery({ limit = 8 }) {
+  const { gallery = [], loading } = useMenu();
+  if (loading) return <div className="skeleton" style={{ height: 300 }} />;
   return (
-    <div className="shots" role="list" aria-label="Cakes made by Manju">
-      {CAKES.map((c) => (
-        <figure key={c.src} role="listitem">
-          <img src={c.src} alt={c.alt} loading="lazy" />
-          <figcaption>{c.caption}</figcaption>
-        </figure>
+    <div className="shots" role="list" aria-label="Cakes and hampers made by Manju">
+      {gallery.slice(0, limit).map((g) => (
+        <Link key={g.id} to={`/gallery?photo=${g.id}`} role="listitem" className="shot">
+          <img src={g.url} alt={g.caption} loading="lazy" />
+          <span>{g.caption}</span>
+        </Link>
       ))}
+      {gallery.length > limit && (
+        <Link to="/gallery" className="shot more" role="listitem">
+          <b>+{gallery.length - limit}</b>
+          <span>See all photos</span>
+        </Link>
+      )}
     </div>
   );
 }

@@ -4,7 +4,8 @@ import { api } from '../lib.jsx';
 import { NavItem } from '../components/ui.jsx';
 import Orders from './Orders.jsx';
 import OrderDetail from './OrderDetail.jsx';
-import Bake from './Bake.jsx';
+import Calendar from './Calendar.jsx';
+import GalleryAdmin from './GalleryAdmin.jsx';
 import MenuAdmin from './MenuAdmin.jsx';
 import ItemEdit from './ItemEdit.jsx';
 import Settings from './Settings.jsx';
@@ -140,8 +141,9 @@ export default function Admin() {
           </Link>
           <nav className="topnav" aria-label="Owner">
             <NavLink to="/admin/orders">Orders</NavLink>
-            <NavLink to="/admin/bake">Bake list</NavLink>
+            <NavLink to="/admin/calendar">Calendar</NavLink>
             <NavLink to="/admin/menu">Menu</NavLink>
+            <NavLink to="/admin/photos">Photos</NavLink>
             <NavLink to="/admin/settings">Settings</NavLink>
           </nav>
         </div>
@@ -151,7 +153,9 @@ export default function Admin() {
           <Route index element={<Navigate to="orders" replace />} />
           <Route path="orders" element={<Orders />} />
           <Route path="orders/:id" element={<OrderDetail />} />
-          <Route path="bake" element={<Bake />} />
+          <Route path="calendar" element={<Calendar />} />
+          <Route path="bake" element={<Navigate to="/admin/calendar" replace />} />
+          <Route path="photos" element={<GalleryAdmin />} />
           <Route path="menu" element={<MenuAdmin />} />
           <Route path="menu/:id" element={<ItemEdit />} />
           <Route path="settings" element={<Settings onLogout={() => setAuth('no')} />} />
@@ -160,8 +164,9 @@ export default function Admin() {
       </main>
       <nav className="bottomnav admin-nav" aria-label="Owner">
         <NavItem to="/admin/orders" icon="receipt" label="Orders" />
-        <NavItem to="/admin/bake" icon="oven" label="Bake list" />
+        <NavItem to="/admin/calendar" icon="calendar" label="Calendar" />
         <NavItem to="/admin/menu" icon="menu" label="Menu" />
+        <NavItem to="/admin/photos" icon="photo" label="Photos" />
         <NavItem to="/admin/settings" icon="gear" label="Settings" />
       </nav>
     </>

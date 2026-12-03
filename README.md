@@ -24,7 +24,7 @@ Custom cakes: customers fill in a request (occasion, size, flavour, diet, date).
 
 | Customer | Owner (`/admin`, password) |
 |---|---|
-| `/` home, `/menu`, `/menu/:id` item, `/about`, `/custom` custom cake request, `/cart` cart + checkout, `/pay/:id` UPI payment, `/order/:id` status, `/orders` orders from this phone | `/admin/orders` (+ `/:id`), `/admin/bake` bake list and oven loads per date, `/admin/menu` (+ `/:id`) prices, sizes, photos, on/off, `/admin/settings` UPI ID, limits, alerts, password |
+| `/` home, `/menu`, `/menu/:id` item, `/gallery` photos of Manju's work (tap → "ask for one like this"), `/about`, `/custom` custom cake or gift hamper request, `/cart` cart + checkout, `/pay/:id` UPI payment, `/order/:id` status, `/orders` orders from this phone | `/admin/orders` (+ `/:id`) with today's numbers, `/admin/calendar` month view: orders, oven loads, Google Calendar events, `/admin/menu` (+ `/:id`) prices, sizes, photos, on/off, `/admin/photos` gallery photos, `/admin/settings` UPI, limits, alerts, Google Calendar, password |
 
 ## Where data lives
 
@@ -60,6 +60,11 @@ node scripts/setup-link.mjs            # one-time owner setup link, valid 48 h
 After running `e2e.cjs` against the live site, delete the test data:
 `npx wrangler d1 execute divine-db --remote --command "DELETE FROM orders WHERE name IN ('Test Customer','Cap Test','Custom Tester'); UPDATE settings SET value='' WHERE key='upi_id';"`
 
+## Calendar
+
+- **Google Calendar → Calendar tab:** paste the calendar's *Secret address in iCal format* in Settings. Gmail invites (Swiggy, events, calls) land in Google Calendar, and the Calendar tab shows them next to orders. Read with `ical.js` (repeating events included), cached 5 minutes. Test: `node scripts/gcal.test.mjs`.
+- **Orders → Google Calendar:** Settings shows a secret `/api/calendar/<key>.ics` link to add in Google Calendar ("From URL"). Google refreshes subscribed calendars on its own schedule, often every 12–24 hours.
+
 ## Owner alerts
 
 - **Phone notifications** (web push): Settings → "Turn on alerts on this phone" in Chrome on Android. Keys are generated automatically and kept in D1.
@@ -69,5 +74,4 @@ After running `e2e.cjs` against the live site, delete the test data:
 ## Not done yet
 
 - Pan-India shipping (needs GST registration for interstate sales; shown as "coming soon").
-- Real photos for most items: Manju can add them from Admin → Menu → item → "Add photo".
-- Plum cake prices: set them in Admin → Menu.
+- Real photos for most menu items: Manju can add them from Admin → Menu → item → "Add photo". Gallery photos are added in Admin → Photos.

@@ -13,6 +13,7 @@ import Cart from './pages/Cart.jsx';
 import Pay from './pages/Pay.jsx';
 import Order from './pages/Order.jsx';
 import MyOrders from './pages/MyOrders.jsx';
+import Gallery from './pages/Gallery.jsx';
 
 const Admin = lazy(() => import('./admin/Admin.jsx'));
 
@@ -42,6 +43,7 @@ function Shop() {
           <nav className="topnav" aria-label="Main">
             <NavLink to="/" end>Home</NavLink>
             <NavLink to="/menu">Menu</NavLink>
+            <NavLink to="/gallery">Gallery</NavLink>
             <NavLink to="/custom">Custom cakes</NavLink>
             <NavLink to="/about">About</NavLink>
             <NavLink to="/orders">My orders</NavLink>
@@ -59,9 +61,9 @@ function Shop() {
       <nav className="bottomnav" aria-label="Main">
         <NavItem to="/" end icon="home" label="Home" />
         <NavItem to="/menu" icon="menu" label="Menu" />
-        <NavItem to="/custom" icon="cake" label="Custom" />
+        <NavItem to="/gallery" icon="photo" label="Gallery" />
         <NavItem to="/cart" icon="bag" label="Cart" badge={count} />
-        <NavItem to="/orders" icon="receipt" label="Orders" />
+        <NavItem to="/orders" icon="receipt" label="My orders" />
       </nav>
     </>
   );
@@ -114,6 +116,7 @@ function App() {
         <Route element={<Shop />}>
           <Route index element={<Home />} />
           <Route path="menu" element={<Menu />} />
+          <Route path="gallery" element={<Gallery />} />
           <Route path="menu/:id" element={<Item />} />
           <Route path="about" element={<About />} />
           <Route path="custom" element={<Custom />} />

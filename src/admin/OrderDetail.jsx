@@ -155,6 +155,12 @@ export default function OrderDetail() {
               .filter(([, v]) => v)
               .map(([k, v]) => (<Fragment key={k}><dt>{k}</dt><dd>{v}</dd></Fragment>))}
           </dl>
+          {o.custom.like && (
+            <a className="row" href={o.custom.like_img || '#'} target="_blank" rel="noreferrer" style={{ marginTop: 10, textDecoration: 'none' }}>
+              {o.custom.like_img && <img src={o.custom.like_img} alt="" style={{ width: 64, height: 64, objectFit: 'cover', borderRadius: 10 }} />}
+              <span className="small">Wants one like your gallery photo: <b>{o.custom.like}</b></span>
+            </a>
+          )}
         </section>
       )}
 

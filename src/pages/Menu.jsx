@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { CHRISTMAS_BOX } from '../gallery.js';
 import { useMenu } from '../lib.jsx';
 import { ItemCard, Loading } from '../components/ui.jsx';
 
@@ -30,6 +31,7 @@ export default function Menu() {
               {c.name}
             </button>
           ))}
+          <Link className="chip" to="/custom?type=hamper">🎁 Gift hampers</Link>
         </div>
       </div>
 
@@ -66,6 +68,18 @@ export default function Menu() {
         })
       )}
       {!loading && !error && cats.every((c) => !shown.some((i) => i.category === c.id)) && <p className="empty muted">Nothing matches that search.</p>}
+
+      <section className="section card hamper">
+        <img src={CHRISTMAS_BOX.src} alt={CHRISTMAS_BOX.alt} loading="lazy" />
+        <div>
+          <h3 style={{ marginBottom: 4 }}>Gift hampers &amp; custom cakes</h3>
+          <p className="small muted" style={{ marginBottom: 10 }}>Made to order. Tell us what you'd like and we'll WhatsApp you a price.</p>
+          <div className="row wrap-row">
+            <Link className="btn mint small" to="/custom?type=hamper">Ask for a hamper</Link>
+            <Link className="btn ghost small" to="/gallery">See photos</Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

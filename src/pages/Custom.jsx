@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { CakeGallery } from '../components/ui.jsx';
 import { HAMPER } from '../gallery.js';
-import { api, myOrders, store } from '../lib.jsx';
+import { api, myOrders, store, useMenu } from '../lib.jsx';
 import { ContactFields, DatePicker, FulfilmentPicker } from '../components/checkout.jsx';
 
 const OCCASIONS = ['Birthday', 'Gift hamper', 'Christmas', 'Anniversary', 'Wedding', 'Baby shower', 'Other'];
@@ -10,7 +10,9 @@ const DIETS = ['Regular', 'Eggless', 'Diabetic-friendly / sugar-free', 'Vegan', 
 
 export default function Custom() {
   const nav = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
+  const { gallery = [] } = useMenu();
+  const like = gallery.find((g) => g.id === params.get('like'));
   const [date, setDate] = useState('');
   const [fulfilment, setFulfilment] = useState('delivery');
   const [c, setC] = useState({ occasion: params.get('type') === 'hamper' ? 'Gift hamper' : 'Birthday', size: '', flavour: '', diet: 'Regular', message: '', details: '' });
@@ -27,7 +29,7 @@ export default function Custom() {
     try {
       const { name, phone, address, pincode, website } = f;
       store.set('dc_contact', { name, phone, address, pincode });
-      const res = await api('/custom', { method: 'POST', body: { ...c, delivery_date: date, fulfilment, name, phone, address, pincode, website } });
+      const res = await api('/custom', { method: 'POST', body: { ...c, like: like ? like.caption || 'a gallery photo' : '', like_img: like ? like.url : '', delivery_date: date, fulfilment, name, phone, address, pincode, website } });
       myOrders.add(res.id, res.token, 'custom');
       nav(`/order/${res.id}?t=${res.token}`);
     } catch (e2) {
@@ -42,10 +44,22 @@ export default function Custom() {
       <p className="muted">Tell us what you'd like. Manju will WhatsApp you a price. Once you pay, your date is booked.</p>
 
       <div style={{ margin: '14px 0 4px' }}>
-        {hamper ? (
+        {like ? (
+          <div className="card flat row" style={{ alignItems: 'center' }}>
+            <img src={like.url} alt={like.caption} style={{ width: 84, height: 84, objectFit: 'cover', borderRadius: 12, flex: 'none' }} />
+            <div style={{ flex: 1 }}>
+              <b style={{ color: 'var(--ink)' }}>Like this one</b>
+              <div className="small muted">{like.caption}</div>
+              <button type="button" className="linkbtn small" onClick={() => setParams(params.get('type') ? { type: params.get('type') } : {})}>Remove</button>
+            </div>
+          </div>
+        ) : hamper ? (
           <img src={HAMPER.src} alt={HAMPER.alt} style={{ width: '100%', maxWidth: 360, borderRadius: 18, boxShadow: 'var(--shadow)' }} />
         ) : (
-          <CakeGallery />
+          <>
+            <CakeGallery />
+            <p className="small" style={{ margin: '4px 0 0' }}><Link to="/gallery">See all photos</Link> and tap "Ask for one like this".</p>
+          </>
         )}
       </div>
 

@@ -1,11 +1,14 @@
 import { Link } from 'react-router-dom';
 import { useMenu } from '../lib.jsx';
 import { CakeGallery, Icon, ItemCard, Loading } from '../components/ui.jsx';
-import { HAMPER } from '../gallery.js';
+import { CHRISTMAS_BOX, HAMPER } from '../gallery.js';
+import { rupees } from '../lib.jsx';
 
 export default function Home() {
-  const { items, loading, error } = useMenu();
+  const { items, loading, error, config } = useMenu();
   const featured = items.filter((i) => i.featured);
+  const xmasPrices = items.filter((i) => i.category === 'christmas' && i.available).flatMap((i) => i.variants.map((v) => v.price)).filter((p) => p != null);
+  const delivered = config.orders_delivered || 0;
   return (
     <>
       <section className="hero">
@@ -15,12 +18,13 @@ export default function Home() {
             <h1 style={{ marginTop: 14 }}>
               Homebaked with love, <em>in Kolkata.</em>
             </h1>
-            <p className="lead">Plum cakes, pound cakes, cookies and savouries, baked fresh for the date you choose. Eggless and sugar-free options.</p>
+            <p className="lead">Christmas rum and plum cakes, pound cakes, cookies and savouries, baked fresh for the date you choose. Eggless and sugar-free options.</p>
             <div className="cta">
-              <Link className="btn" to="/menu?c=christmas">Order plum cakes</Link>
+              <Link className="btn" to="/menu?c=christmas">Order Christmas cakes</Link>
               <Link className="btn ghost" to="/menu">See full menu</Link>
             </div>
             <div className="trust">
+              {delivered > 0 && <span className="pill">🎂 {delivered.toLocaleString('en-IN')} orders delivered</span>}
               <span className="pill">Pre-order only</span>
               <span className="pill">FSSAI registered</span>
               <span className="pill">Custom cakes</span>
@@ -36,6 +40,13 @@ export default function Home() {
             <h2>For Christmas</h2>
             <Link to="/menu?c=christmas">All →</Link>
           </div>
+          <Link to="/menu?c=christmas" className="xmas-banner">
+            <img src={CHRISTMAS_BOX.src} alt={CHRISTMAS_BOX.alt} />
+            <div>
+              <b>Christmas cakes &amp; gift boxes</b>
+              <span className="small">{xmasPrices.length ? `500 g cakes from ${rupees(Math.min(...xmasPrices))}. Pre-order now.` : 'Pre-order now.'}</span>
+            </div>
+          </Link>
           {loading ? <Loading /> : error ? <p className="error">{error}</p> : (
             <div className="grid">
               {featured.map((i) => (
@@ -58,7 +69,7 @@ export default function Home() {
         <section className="section">
           <div className="section-head">
             <h2>Custom cakes</h2>
-            <Link to="/custom">Request →</Link>
+            <Link to="/gallery">All photos →</Link>
           </div>
           <p className="muted small" style={{ marginTop: -6 }}>Some of Manju's cakes. Swipe to see more.</p>
           <CakeGallery />
