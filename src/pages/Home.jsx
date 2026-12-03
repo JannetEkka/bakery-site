@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import { useMenu } from '../lib.jsx';
-import { Icon, ItemCard, Loading } from '../components/ui.jsx';
+import { CakeGallery, Icon, ItemCard, Loading } from '../components/ui.jsx';
+import { HAMPER } from '../gallery.js';
 
 export default function Home() {
   const { items, loading, error } = useMenu();
@@ -59,18 +60,19 @@ export default function Home() {
             <h2>Custom cakes</h2>
             <Link to="/custom">Request →</Link>
           </div>
-          <div className="gallery">
-            <figure>
-              <img src="/img/cake-fruit-birthday.webp" alt="White birthday cake topped with fresh fruit, piped cream and a gold 'Happy Birthday' topper" loading="lazy" />
-              <figcaption>Fresh-fruit birthday cake</figcaption>
-            </figure>
-            <figure>
-              <img src="/img/cake-purple-drip.webp" alt="Lavender drip cake with chocolate pieces and a macaron" loading="lazy" />
-              <figcaption>Purple drip cake</figcaption>
-            </figure>
-          </div>
+          <p className="muted small" style={{ marginTop: -6 }}>Some of Manju's cakes. Swipe to see more.</p>
+          <CakeGallery />
           <p className="muted small" style={{ marginTop: 10 }}>Tell us the occasion, size and flavour. We can make it diabetic-friendly, eggless or vegan, or adjust it for allergies.</p>
           <Link className="btn mint block" to="/custom"><Icon.cake /> Request a custom cake</Link>
+        </section>
+
+        <section className="section card hamper">
+          <img src={HAMPER.src} alt={HAMPER.alt} loading="lazy" />
+          <div>
+            <h3 style={{ marginBottom: 4 }}>Gift hampers</h3>
+            <p className="small muted" style={{ marginBottom: 10 }}>Made to order. Tell us how many you need and your budget, and we'll WhatsApp you a price.</p>
+            <Link className="btn mint small" to="/custom?type=hamper">Ask for a hamper</Link>
+          </div>
         </section>
 
         <section className="section card baker" style={{ gridTemplateColumns: 'auto 1fr', display: 'grid', gap: 16, alignItems: 'center' }}>

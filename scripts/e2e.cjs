@@ -83,6 +83,21 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   const href = await page.getByRole('link', { name: /Open UPI app/ }).getAttribute('href');
   assert(href.startsWith('upi://pay?pa=test-only%40upi') && href.includes('am=900.00') && href.includes(orderId), 'UPI link has amount and order id');
   await page.screenshot({ path: OUT + '05-pay.png', fullPage: true });
+  // shop QR text: merchant fields are kept, amount + note added, and its UPI ID is shown
+  let rq = await admin.request.put(BASE + '/api/admin/settings', { data: { upi_qr: 'upi://pay?pa=shop-test@upi&pn=Test%20Shop&mc=5812&mode=01&tr=TESTREF1&am=1.00' } });
+  assert(rq.ok(), 'shop QR text saved');
+  rq = await admin.request.put(BASE + '/api/admin/settings', { data: { upi_qr: 'not a qr' } });
+  assert(rq.status() === 400, 'bad QR text refused');
+  await page.reload();
+  await page.locator('.qr img').waitFor();
+  const shopHref = await page.getByRole('link', { name: /Open UPI app/ }).getAttribute('href');
+  assert(/pa=shop-test@upi&pn=Test%20Shop&mc=5812&mode=01&tr=TESTREF1&am=900\.00&cu=INR&tn=Order%20DC-/.test(shopHref) && !shopHref.includes('am=1.00'), 'shop QR fields kept, amount replaced, note added');
+  await page.getByText('Test Shop').first().waitFor();
+  assert((await page.locator('.copy code').innerText()) === 'shop-test@upi', 'shop UPI ID shown for copying');
+  rq = await admin.request.put(BASE + '/api/admin/settings', { data: { upi_qr: '' } });
+  assert(rq.ok(), 'shop QR text cleared');
+  await page.reload();
+  await page.locator('.qr img').waitFor();
   await page.getByLabel(/UPI reference/).fill('123456789012');
   await page.getByRole('button', { name: "I've paid" }).click();
   await page.getByRole('heading', { name: /Thank you/ }).waitFor();

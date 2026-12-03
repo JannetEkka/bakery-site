@@ -9,6 +9,27 @@ export function orderSummaryText(o) {
   return `Hi Divine Confections! My order ${o.id}\n${lines}\nTotal: ${rupees(o.subtotal)}\n${o.fulfilment === 'pickup' ? 'Pickup' : 'Delivery'} on ${fmtDate(o.delivery_date)}\nName: ${o.name}`;
 }
 
+// Start from the shop's own Google Pay QR text (keeps its merchant fields), then add the amount and order note.
+export function upiLink(pay, amount, note) {
+  const base = /^upi:\/\/pay\?/i.test(pay.upi_qr || '')
+    ? pay.upi_qr.trim()
+    : pay.upi_id
+      ? `upi://pay?pa=${encodeURIComponent(pay.upi_id)}&pn=${encodeURIComponent(pay.upi_name || 'Divine Confections')}`
+      : null;
+  if (!base) return null;
+  const keep = base.slice(base.indexOf('?') + 1).split('&').filter((kv) => kv && !/^(am|cu|tn)=/i.test(kv));
+  return `upi://pay?${[...keep, `am=${Number(amount).toFixed(2)}`, 'cu=INR', `tn=${encodeURIComponent(note)}`].join('&')}`;
+}
+export function upiField(pay, key, fallback) {
+  const m = new RegExp('[?&]' + key + '=([^&]*)', 'i').exec(pay.upi_qr || '');
+  if (!m) return fallback;
+  try {
+    return decodeURIComponent(m[1].replace(/\+/g, ' '));
+  } catch (_) {
+    return m[1];
+  }
+}
+
 export function useOrder(id, token) {
   const [state, setState] = useState({ loading: true, order: null, error: null });
   useEffect(() => {
@@ -34,9 +55,9 @@ export default function Pay() {
   const [err, setErr] = useState(null);
   const toast = useToast();
 
-  const upi = order && order.pay.upi_id
-    ? `upi://pay?pa=${encodeURIComponent(order.pay.upi_id)}&pn=${encodeURIComponent(order.pay.upi_name || 'Divine Confections')}&am=${order.subtotal}.00&cu=INR&tn=${encodeURIComponent('Order ' + order.id)}`
-    : null;
+  const upi = order ? upiLink(order.pay, order.subtotal, 'Order ' + order.id) : null;
+  const upiId = order ? upiField(order.pay, 'pa', order.pay.upi_id) : '';
+  const upiName = order ? upiField(order.pay, 'pn', order.pay.upi_name) : '';
 
   useEffect(() => {
     if (upi) QRCode.toDataURL(upi, { margin: 1, width: 480, color: { dark: '#173a2e', light: '#ffffff' } }).then(setQr).catch(() => setQr(null));
@@ -85,22 +106,24 @@ export default function Pay() {
         <section className="card stack" style={{ marginTop: 16 }}>
           {upi ? (
             <>
-              <div className="qr">{qr ? <img src={qr} alt={`UPI QR code to pay ${rupees(order.subtotal)} to ${order.pay.upi_name}`} /> : <div className="skeleton" style={{ height: '100%' }} />}</div>
+              <div className="qr">{qr ? <img src={qr} alt={`UPI QR code to pay ${rupees(order.subtotal)} to ${upiName}`} /> : <div className="skeleton" style={{ height: '100%' }} />}</div>
               <p className="center small muted" style={{ margin: 0 }}>Scan with any UPI app, or tap the button on this phone.</p>
               <a className="btn block" href={upi}>Open UPI app · {rupees(order.subtotal)}</a>
               <div className="copy">
-                <code>{order.pay.upi_id}</code>
+                <code>{upiId}</code>
                 <button
                   type="button"
                   className="btn mint small"
                   onClick={() => {
-                    navigator.clipboard && navigator.clipboard.writeText(order.pay.upi_id).then(() => toast('UPI ID copied'), () => {});
+                    navigator.clipboard && navigator.clipboard.writeText(upiId).then(() => toast('UPI ID copied'), () => {});
                   }}
                 >
                   Copy
                 </button>
               </div>
-              <p className="small muted" style={{ margin: 0 }}>Please add <b>{order.id}</b> in the payment note.</p>
+              <p className="small muted" style={{ margin: 0 }}>
+                {upiName ? <>Your UPI app will show the name <b>{upiName}</b>. </> : null}If it asks for a note, add <b>{order.id}</b>.
+              </p>
             </>
           ) : (
             <p className="card flat">Online payment isn't set up yet. Please send your order on WhatsApp and we'll share how to pay.</p>

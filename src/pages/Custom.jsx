@@ -1,16 +1,20 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { CakeGallery } from '../components/ui.jsx';
+import { HAMPER } from '../gallery.js';
 import { api, myOrders, store } from '../lib.jsx';
 import { ContactFields, DatePicker, FulfilmentPicker } from '../components/checkout.jsx';
 
-const OCCASIONS = ['Birthday', 'Anniversary', 'Christmas', 'Wedding', 'Baby shower', 'Other'];
+const OCCASIONS = ['Birthday', 'Gift hamper', 'Christmas', 'Anniversary', 'Wedding', 'Baby shower', 'Other'];
 const DIETS = ['Regular', 'Eggless', 'Diabetic-friendly / sugar-free', 'Vegan', 'Allergy (tell us below)'];
 
 export default function Custom() {
   const nav = useNavigate();
+  const [params] = useSearchParams();
   const [date, setDate] = useState('');
   const [fulfilment, setFulfilment] = useState('delivery');
-  const [c, setC] = useState({ occasion: 'Birthday', size: '', flavour: '', diet: 'Regular', message: '', details: '' });
+  const [c, setC] = useState({ occasion: params.get('type') === 'hamper' ? 'Gift hamper' : 'Birthday', size: '', flavour: '', diet: 'Regular', message: '', details: '' });
+  const hamper = c.occasion === 'Gift hamper';
   const [f, setF] = useState(() => ({ name: '', phone: '', address: '', pincode: '', ...store.get('dc_contact', {}) }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState(null);
@@ -34,16 +38,19 @@ export default function Custom() {
 
   return (
     <form className="wrap page" onSubmit={submit} style={{ maxWidth: 720 }}>
-      <h1>Request a custom cake</h1>
+      <h1>{hamper ? 'Request a gift hamper' : 'Request a custom cake'}</h1>
       <p className="muted">Tell us what you'd like. Manju will WhatsApp you a price. Once you pay, your date is booked.</p>
 
-      <div className="gallery" style={{ margin: '14px 0 4px' }}>
-        <figure><img src="/img/cake-fruit-birthday.webp" alt="Fresh-fruit birthday cake" loading="lazy" /></figure>
-        <figure><img src="/img/cake-purple-drip.webp" alt="Purple drip cake" loading="lazy" /></figure>
+      <div style={{ margin: '14px 0 4px' }}>
+        {hamper ? (
+          <img src={HAMPER.src} alt={HAMPER.alt} style={{ width: '100%', maxWidth: 360, borderRadius: 18, boxShadow: 'var(--shadow)' }} />
+        ) : (
+          <CakeGallery />
+        )}
       </div>
 
       <section className="section stack">
-        <h2>The cake</h2>
+        <h2>{hamper ? 'The hamper' : 'The cake'}</h2>
         <div>
           <span style={{ fontWeight: 800, color: 'var(--ink)', fontSize: '.92rem' }}>Occasion</span>
           <div className="chips" style={{ marginTop: 6 }}>
@@ -54,12 +61,12 @@ export default function Custom() {
         </div>
         <div className="two">
           <label className="field">
-            <span>Size or weight</span>
-            <input className="input" placeholder="E.g. 1 kg, or serves 10" value={c.size} onChange={(e) => setc({ size: e.target.value })} />
+            <span>{hamper ? 'How many, and budget' : 'Size or weight'}</span>
+            <input className="input" placeholder={hamper ? 'E.g. 10 hampers, about ₹1,000 each' : 'E.g. 1 kg, or serves 10'} value={c.size} onChange={(e) => setc({ size: e.target.value })} />
           </label>
           <label className="field">
-            <span>Flavour</span>
-            <input className="input" placeholder="E.g. chocolate, vanilla, fruit" value={c.flavour} onChange={(e) => setc({ flavour: e.target.value })} />
+            <span>{hamper ? 'What would you like inside?' : 'Flavour'}</span>
+            <input className="input" placeholder={hamper ? 'E.g. plum cake, cookies, chocolates' : 'E.g. chocolate, vanilla, fruit'} value={c.flavour} onChange={(e) => setc({ flavour: e.target.value })} />
           </label>
         </div>
         <label className="field">
@@ -69,11 +76,11 @@ export default function Custom() {
           </select>
         </label>
         <label className="field">
-          <span>Message on the cake (optional)</span>
-          <input className="input" placeholder="E.g. Happy Birthday Papa" value={c.message} onChange={(e) => setc({ message: e.target.value })} maxLength="120" />
+          <span>{hamper ? 'Message on the card (optional)' : 'Message on the cake (optional)'}</span>
+          <input className="input" placeholder={hamper ? 'E.g. Merry Christmas from the Das family' : 'E.g. Happy Birthday Papa'} value={c.message} onChange={(e) => setc({ message: e.target.value })} maxLength="120" />
         </label>
         <label className="field">
-          <span>Design ideas</span>
+          <span>{hamper ? 'Anything else' : 'Design ideas'}</span>
           <textarea className="input" placeholder="Colours, theme, toppings, allergies. You can send reference photos on WhatsApp after this." value={c.details} onChange={(e) => setc({ details: e.target.value })} maxLength="1000" />
         </label>
       </section>

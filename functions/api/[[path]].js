@@ -121,7 +121,7 @@ function publicOrder(o, s) {
     subtotal: o.subtotal,
     custom: o.custom,
     payment_ref: o.payment_ref,
-    pay: { upi_id: s.upi_id || '', upi_name: s.upi_name || '' },
+    pay: { upi_id: s.upi_id || '', upi_name: s.upi_name || '', upi_qr: s.upi_qr || '' },
     whatsapp_number: s.whatsapp_number,
   };
 }
@@ -313,7 +313,7 @@ export async function onRequest(context) {
           max_days_ahead: Number(s.max_days_ahead || 45),
           notice: s.notice || '',
           today: istToday(),
-          upi_ready: !!s.upi_id,
+          upi_ready: !!(s.upi_id || s.upi_qr),
         },
       });
     }
@@ -587,13 +587,15 @@ export async function onRequest(context) {
       }
 
       if (path === '/admin/settings') {
-        const editable = ['upi_id', 'upi_name', 'whatsapp_number', 'lead_days', 'loads_per_day', 'max_days_ahead', 'notice', 'callmebot_phone', 'callmebot_key'];
+        const editable = ['upi_id', 'upi_name', 'upi_qr', 'whatsapp_number', 'lead_days', 'loads_per_day', 'max_days_ahead', 'notice', 'callmebot_phone', 'callmebot_key'];
         if (method === 'GET') {
           const s = await getSettings(db);
           const { n } = await db.prepare('SELECT COUNT(*) AS n FROM push_subs').first();
           return json({ settings: Object.fromEntries(editable.map((k) => [k, s[k] ?? ''])), push_devices: n });
         }
         if (method === 'PUT') {
+          // upi_qr = the text inside the shop's own Google Pay QR (upi://pay?pa=…&mc=…). Payments then go to the shop account.
+          if (body.upi_qr && !/^upi:\/\/pay\?(.*&)?pa=/i.test(String(body.upi_qr).trim())) return bad("That doesn't look like UPI QR text. It should start with upi://pay?");
           const stmts = editable.filter((k) => k in body).map((k) => db.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(k, clean(String(body[k] ?? ''), 300)));
           if (stmts.length) await db.batch(stmts);
           return json({ ok: true });

@@ -132,7 +132,15 @@ export default function Settings({ onLogout }) {
           <h2 style={{ margin: 0 }}>Payment</h2>
           {field('upi_id', 'UPI ID (from Google Pay for Business)', { placeholder: 'name@okaxis', autoCapitalize: 'off', autoCorrect: 'off' })}
           {field('upi_name', 'Name shown in the UPI app')}
-          {!s.upi_id && <p className="small error" style={{ margin: 0 }}>Add the UPI ID so customers can pay. Until then they are asked to pay over WhatsApp.</p>}
+          {!s.upi_id && !s.upi_qr && <p className="small error" style={{ margin: 0 }}>Add the UPI ID so customers can pay. Until then they are asked to pay over WhatsApp.</p>}
+          <details>
+            <summary className="small" style={{ cursor: 'pointer', fontWeight: 800 }}>Advanced: shop QR text</summary>
+            <label className="field" style={{ marginTop: 8 }}>
+              <span className="small">Text inside your Google Pay shop QR (starts with upi://pay?)</span>
+              <textarea className="input" rows="3" value={s.upi_qr} onChange={(e) => set({ upi_qr: e.target.value })} autoCapitalize="off" autoCorrect="off" spellCheck="false" />
+            </label>
+            <p className="small muted" style={{ margin: '4px 0 0' }}>When this is filled in, the site's QR uses your shop QR's details and adds the amount, so payments arrive as shop payments. Leave it as it is.</p>
+          </details>
         </section>
 
         <section className="card stack">

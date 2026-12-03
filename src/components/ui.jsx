@@ -1,5 +1,6 @@
 import { Link, NavLink } from 'react-router-dom';
 import { photoUrl, priceLabel, useCart, useMenu, useToast } from '../lib.jsx';
+import { CAKES } from '../gallery.js';
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
@@ -151,6 +152,19 @@ export function Loading() {
     <div className="grid" aria-busy="true">
       {Array.from({ length: 6 }, (_, i) => (
         <div key={i} className="skeleton" style={{ aspectRatio: '3/4' }} />
+      ))}
+    </div>
+  );
+}
+
+export function CakeGallery() {
+  return (
+    <div className="shots" role="list" aria-label="Cakes made by Manju">
+      {CAKES.map((c) => (
+        <figure key={c.src} role="listitem">
+          <img src={c.src} alt={c.alt} loading="lazy" />
+          <figcaption>{c.caption}</figcaption>
+        </figure>
       ))}
     </div>
   );
