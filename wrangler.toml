@@ -2,8 +2,8 @@ name = "divine-confections"
 compatibility_date = "2025-09-01"
 pages_build_output_dir = "dist"
 
-# The order database. database_id is filled in when the D1 database is created on Cloudflare.
+# The order database (Cloudflare D1, APAC). Customer data lives only here, never in git.
 [[d1_databases]]
 binding = "DB"
 database_name = "divine-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "9919197d-3177-47a6-973c-76e99d3c1388"
