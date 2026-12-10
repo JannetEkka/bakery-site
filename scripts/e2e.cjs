@@ -3,6 +3,8 @@
 // It creates test orders and sets a test UPI ID. On the live site, clean up afterwards (see README).
 const { chromium, devices, request } = require('playwright');
 const BASE = process.env.BASE || 'http://127.0.0.1:8788';
+// Against the live site, go out through the session's HTTPS proxy if there is one.
+const PROXY = !/127\.0\.0\.1|localhost/.test(BASE) && process.env.HTTPS_PROXY ? { server: process.env.HTTPS_PROXY } : undefined;
 const PASSWORD = process.env.ADMIN_PASSWORD;
 if (!PASSWORD) throw new Error('Set ADMIN_PASSWORD');
 const OUT = (process.env.SHOTS || __dirname + '/../.shots') + '/';
@@ -11,7 +13,7 @@ const log = (...a) => console.log('•', ...a);
 const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m); };
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(PROXY ? { proxy: PROXY } : {});
   const ctx = await browser.newContext({ ...devices['Pixel 7'], deviceScaleFactor: 1 });
   const page = await ctx.newPage();
   const errors = [];
@@ -149,7 +151,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   await admin.request.delete(BASE + '/api/admin/items/test-no-price');
   r = await page.request.post(BASE + '/api/orders', { data: { items: [{ itemId: 'fruit-pound-cake', variantId: 'std', qty: 1 }], delivery_date: avail.days[3].date, fulfilment: 'delivery', name: 'X', phone: '9000000001', address: 'Delhi', pincode: '110001' } });
   assert(r.status() === 400 && /West Bengal/.test((await r.json()).error), 'non-WB pincode refused by server');
-  const anon = await request.newContext();
+  const anon = await request.newContext(PROXY ? { proxy: PROXY } : {});
   r = await anon.get(BASE + '/api/admin/orders');
   assert(r.status() === 401, 'admin API needs login');
   r = await page.request.get(BASE + `/api/orders/${orderId}?t=wrongtoken`);

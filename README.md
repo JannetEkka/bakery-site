@@ -50,15 +50,16 @@ ADMIN_PASSWORD=local-only node scripts/e2e.cjs     # full test (needs Playwright
 
 ## Deploy
 
-Needs a Cloudflare API token with **Cloudflare Pages: Edit** and **D1: Edit** (env `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`).
+Cloudflare Pages builds this repo from GitHub: every push to `main` goes live in about a minute (build command `npm run build`, output `dist`, D1 binding from `wrangler.toml`). Nothing is uploaded from a laptop or a Claude session.
 
 ```bash
-npm run deploy                         # build + wrangler pages deploy (production)
-node scripts/setup-link.mjs            # one-time owner setup link, valid 48 h
+node scripts/setup-link.mjs            # one-time owner setup link, valid 48 h (needs a Cloudflare token with D1: Edit)
+BASE=https://divine-confections.pages.dev ADMIN_PASSWORD=... node scripts/e2e.cjs   # full test on the live site
 ```
 
-After running `e2e.cjs` against the live site, delete the test data:
-`npx wrangler d1 execute divine-db --remote --command "DELETE FROM orders WHERE name IN ('Test Customer','Cap Test','Custom Tester'); UPDATE settings SET value='' WHERE key='upi_id';"`
+After running `e2e.cjs` against the live site, delete the test data and the test password:
+`npx wrangler d1 execute divine-db --remote --command "DELETE FROM orders WHERE name IN ('Test Customer','Cap Test','Custom Tester','Gallery Tester'); DELETE FROM settings WHERE key IN ('login_fails','login_window','admin_pw');"`
+then set the real UPI details again in Admin → Settings and make a new setup link.
 
 ## Calendar
 
