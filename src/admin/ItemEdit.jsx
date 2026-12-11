@@ -95,11 +95,12 @@ export default function ItemEdit() {
 
       {!isNew && (
         <div className="row" style={{ alignItems: 'center' }}>
-          <div style={{ width: 110, height: 110, borderRadius: 16, overflow: 'hidden', flex: 'none' }}><Photo item={it} /></div>
+          <div style={{ width: 110, height: 110, borderRadius: 16, overflow: 'hidden', flex: 'none', position: 'relative' }}><Photo item={it} label={false} /></div>
           <label className="btn mint" style={{ cursor: 'pointer' }}>
-            {it.photo_id ? 'Change photo' : 'Add photo'}
+            {it.photo_id ? 'Change photo' : 'Add your photo'}
             <input type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files[0])} />
           </label>
+          {!it.photo_id && it.image && <span className="small muted">This is the menu-card picture (customers see "Picture for illustration"). Add your own photo to replace it.</span>}
         </div>
       )}
 

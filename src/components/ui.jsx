@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router-dom';
-import { photoUrl, priceLabel, useCart, useMenu, useToast } from '../lib.jsx';
+import { isIllustration, photoUrl, priceLabel, sizeLine, useCart, useMenu, useToast } from '../lib.jsx';
 
 const S = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
 
@@ -69,9 +69,15 @@ export function Art({ category, big }) {
   return <div className={'art' + (big ? ' big' : '')} aria-hidden="true">{ART[category] || ART.sweet}</div>;
 }
 
-export function Photo({ item, big }) {
+export function Photo({ item, big, label = true }) {
   const src = photoUrl(item);
-  return src ? <img src={src} alt={item.name} loading="lazy" /> : <Art category={item.category} big={big} />;
+  if (!src) return <Art category={item.category} big={big} />;
+  return (
+    <>
+      <img src={src} alt={item.name} loading="lazy" />
+      {label && isIllustration(item) && <span className="illus">Picture for illustration</span>}
+    </>
+  );
 }
 
 export function Diet({ diet }) {
@@ -98,6 +104,12 @@ export function ItemCard({ item }) {
           <Diet diet={item.diet} />
           <span className="name">{item.name}</span>
         </div>
+        {item.description && <p className="desc">{item.description}</p>}
+        {sizeLine(item) && (
+          <span className="sizes-mini" aria-label={`Sizes: ${sizeLine(item)}`}>
+            {sizeLine(item).split(' · ').map((l) => <span key={l}>{l}</span>)}
+          </span>
+        )}
         <div className="foot">
           {!item.available ? (
             <span className="small muted">Not on online orders yet</span>

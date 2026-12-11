@@ -1,7 +1,7 @@
 // All of the site's server code: one router for /api/*.
 // Storage: Cloudflare D1 (binding DB). Customer data lives only there, never in git.
 import { buildPushPayload } from '@block65/webcrypto-web-push';
-import { SEED_ITEMS, DEFAULT_SETTINGS, CATEGORIES, GALLERY_SEED, GALLERY_TAGS } from '../_lib/seed.js';
+import { SEED_ITEMS, DEFAULT_SETTINGS, CATEGORIES, GALLERY_SEED, GALLERY_TAGS, MENU_VERSION } from '../_lib/seed.js';
 import { eventsFromIcs, ordersToIcs } from '../_lib/gcal.js';
 
 const STATUSES = ['enquiry', 'awaiting_payment', 'payment_claimed', 'paid', 'baking', 'sent', 'delivered', 'cancelled'];
@@ -57,7 +57,7 @@ async function ensureDb(db) {
     ready = (async () => {
       await db.batch([
         db.prepare(`CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT)`),
-        db.prepare(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, category TEXT, name TEXT, description TEXT, note TEXT, variants TEXT, diet TEXT, tags TEXT, available INTEGER, featured INTEGER, sort INTEGER, photo_id TEXT)`),
+        db.prepare(`CREATE TABLE IF NOT EXISTS items (id TEXT PRIMARY KEY, category TEXT, name TEXT, description TEXT, note TEXT, variants TEXT, diet TEXT, tags TEXT, available INTEGER, featured INTEGER, sort INTEGER, photo_id TEXT, image TEXT, image_note TEXT)`),
         db.prepare(`CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, mime TEXT, data BLOB, created_at TEXT)`),
         db.prepare(`CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, token TEXT, kind TEXT, status TEXT, created_at TEXT, updated_at TEXT, delivery_date TEXT, fulfilment TEXT, name TEXT, phone TEXT, address TEXT, pincode TEXT, notes TEXT, items TEXT, subtotal INTEGER, oven_loads REAL, custom TEXT, payment_ref TEXT, history TEXT)`),
         db.prepare(`CREATE INDEX IF NOT EXISTS orders_date ON orders (delivery_date)`),
@@ -66,8 +66,18 @@ async function ensureDb(db) {
         db.prepare(`CREATE TABLE IF NOT EXISTS gallery (id TEXT PRIMARY KEY, src TEXT, photo_id TEXT, caption TEXT, tag TEXT, sort INTEGER, created_at TEXT)`),
       ]);
       const { n } = await db.prepare('SELECT COUNT(*) AS n FROM items').first();
-      if (!n) {
-        await db.batch(SEED_ITEMS.map((it) => upsertItemStmt(db, it)));
+      const ver = Number((await db.prepare("SELECT value FROM settings WHERE key = 'menu_version'").first())?.value || (n ? 1 : 0));
+      if (!n || ver < MENU_VERSION) {
+        if (n && ver < 2) {
+          // v2 adds menu-card pictures; older databases need the two columns first
+          for (const col of ['image TEXT', 'image_note TEXT']) {
+            try {
+              await db.prepare(`ALTER TABLE items ADD COLUMN ${col}`).run();
+            } catch (_) {}
+          }
+        }
+        // Loads the menu from seed.js. Photos Mom uploaded are kept (upsert keeps photo_id).
+        await db.batch([...SEED_ITEMS.map((it) => upsertItemStmt(db, it)), db.prepare("INSERT INTO settings (key, value) VALUES ('menu_version', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(String(MENU_VERSION))]);
       }
       await db.batch(Object.entries(DEFAULT_SETTINGS).map(([k, v]) => db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)').bind(k, v)));
       const g = await db.prepare('SELECT COUNT(*) AS n FROM gallery').first();
@@ -86,13 +96,13 @@ async function ensureDb(db) {
 function upsertItemStmt(db, it) {
   return db
     .prepare(
-      `INSERT INTO items (id, category, name, description, note, variants, diet, tags, available, featured, sort, photo_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO items (id, category, name, description, note, variants, diet, tags, available, featured, sort, photo_id, image, image_note)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET category=excluded.category, name=excluded.name, description=excluded.description, note=excluded.note,
          variants=excluded.variants, diet=excluded.diet, tags=excluded.tags, available=excluded.available, featured=excluded.featured,
-         sort=excluded.sort, photo_id=excluded.photo_id`
+         sort=excluded.sort, photo_id=COALESCE(excluded.photo_id, items.photo_id), image=excluded.image, image_note=excluded.image_note`
     )
-    .bind(it.id, it.category, it.name, it.description || '', it.note || '', JSON.stringify(it.variants), it.diet || '', JSON.stringify(it.tags || []), it.available ? 1 : 0, it.featured ? 1 : 0, it.sort ?? 0, it.photo_id || null);
+    .bind(it.id, it.category, it.name, it.description || '', it.note || '', JSON.stringify(it.variants), it.diet || '', JSON.stringify(it.tags || []), it.available ? 1 : 0, it.featured ? 1 : 0, it.sort ?? 0, it.photo_id || null, it.image || null, it.image_note || '');
 }
 
 const parseItem = (r) => ({ ...r, variants: JSON.parse(r.variants || '[]'), tags: JSON.parse(r.tags || '[]'), available: !!r.available, featured: !!r.featured });
@@ -671,6 +681,8 @@ export async function onRequest(context) {
             featured: !!body.featured,
             sort: Number.isFinite(Number(body.sort)) ? Number(body.sort) : existing?.sort ?? 999,
             photo_id: existing?.photo_id || null,
+            image: existing?.image || null,
+            image_note: existing?.image_note || '',
             variants: (Array.isArray(body.variants) ? body.variants : []).slice(0, 8).map((v, i) => ({
               id: clean(v.id, 30) || 'v' + i,
               label: clean(v.label, 30),

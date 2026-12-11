@@ -43,7 +43,10 @@ export const fmtDate = (ymd, opts = { weekday: 'short', day: 'numeric', month: '
   ymd ? new Date(ymd + 'T00:00:00Z').toLocaleDateString('en-IN', { ...opts, timeZone: 'UTC' }) : '';
 export const fmtDateTime = (iso) =>
   iso ? new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Kolkata' }) : '';
-export const photoUrl = (item) => (item && item.photo_id ? `/api/img/${item.photo_id}` : null);
+// Mom's own photo first; otherwise the picture from the menu card (shown with "Picture for illustration").
+export const photoUrl = (item) => (item && item.photo_id ? `/api/img/${item.photo_id}` : (item && item.image) || null);
+export const isIllustration = (item) => !!item && !item.photo_id && !!item.image && item.image_note === 'illustration';
+export const sizeLine = (item) => (item.variants.length > 1 ? item.variants.map((v) => v.label).filter(Boolean).join(' · ') : item.variants[0]?.label || '');
 export const priceLabel = (item) => {
   const prices = item.variants.map((v) => v.price).filter((p) => p != null);
   if (!prices.length) return null;

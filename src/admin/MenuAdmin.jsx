@@ -47,7 +47,7 @@ export default function MenuAdmin() {
                   <Link to={`/admin/menu/${it.id}`} className="info" style={{ textDecoration: 'none', color: 'inherit' }}>
                     <b>{it.name}</b>
                     <span className="small" style={{ color: p ? 'var(--choc)' : '#a46400', fontWeight: 700 }}>{p || 'No price yet'}</span>
-                    {!it.photo_id && <span className="small muted"> · no photo</span>}
+                    {!it.photo_id && <span className="small muted"> · {it.image ? 'menu-card picture' : 'no photo'}</span>}
                   </Link>
                   <label className="switch" title={it.available ? 'On online orders' : 'Hidden from online orders'}>
                     <input type="checkbox" checked={it.available} onChange={() => toggle(it)} aria-label={`${it.name} available online`} />

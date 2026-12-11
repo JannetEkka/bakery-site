@@ -26,11 +26,17 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   await page.screenshot({ path: OUT + '01-home.png', fullPage: true });
 
   await page.goto(BASE + '/menu');
-  await page.getByText('Fruit Pound Cake (Loaf)').first().waitFor();
+  await page.getByText('Fruit Pound Cake').first().waitFor();
   await page.screenshot({ path: OUT + '02-menu.png' });
-  await page.getByRole('button', { name: 'Add Fruit Pound Cake (Loaf)' }).click();
-  await page.getByText('Added Fruit Pound Cake').waitFor();
-  log('quick add ok');
+  const fruitCard = page.locator('a.item', { hasText: 'Fruit Pound Cake' });
+  assert((await fruitCard.locator('.sizes-mini span').allInnerTexts()).join(',') === '150 g,250 g,500 g,1 kg', 'menu card lists the cake sizes');
+  assert((await fruitCard.innerText()).includes('Pound cake with dried fruit'), 'menu card shows a description');
+  assert(await fruitCard.getByText('Picture for illustration').count(), 'menu-card picture is labelled for illustration');
+  await page.goto(BASE + '/menu/fruit-pound-cake');
+  await page.getByRole('button', { name: /^500 g/ }).click();
+  await page.getByRole('button', { name: /Add to cart · ₹600/ }).click();
+  await page.waitForURL(/\/menu\?c=loaves/);
+  log('ok fruit pound cake 500 g added (₹600)');
 
   await page.goto(BASE + '/menu/blueberry-crumble-muffin');
   await page.getByRole('button', { name: /Large/ }).click();
@@ -137,7 +143,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
 
   const avail = await (await page.request.get(BASE + '/api/availability')).json();
   const day = avail.days[2].date;
-  const body = (qty) => ({ items: [{ itemId: 'vanilla-pound-cake', variantId: 'std', qty }], delivery_date: day, fulfilment: 'pickup', name: 'Cap Test', phone: '9000000001' });
+  const body = (qty) => ({ items: [{ itemId: 'vanilla-pound-cake', variantId: '500g', qty }], delivery_date: day, fulfilment: 'pickup', name: 'Cap Test', phone: '9000000001' });
   let r = await page.request.post(BASE + '/api/orders', { data: body(12) });
   assert(r.ok(), '12 loaves (4 oven loads) fit in one day');
   r = await page.request.post(BASE + '/api/orders', { data: body(1) });
@@ -149,7 +155,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   r = await page.request.post(BASE + '/api/orders', { data: { items: [{ itemId: 'test-no-price', variantId: 'std', qty: 1 }], delivery_date: avail.days[3].date, fulfilment: 'pickup', name: 'X', phone: '9000000001' } });
   assert(r.status() === 400 && /price/.test((await r.json()).error), 'item without price refused by server');
   await admin.request.delete(BASE + '/api/admin/items/test-no-price');
-  r = await page.request.post(BASE + '/api/orders', { data: { items: [{ itemId: 'fruit-pound-cake', variantId: 'std', qty: 1 }], delivery_date: avail.days[3].date, fulfilment: 'delivery', name: 'X', phone: '9000000001', address: 'Delhi', pincode: '110001' } });
+  r = await page.request.post(BASE + '/api/orders', { data: { items: [{ itemId: 'fruit-pound-cake', variantId: '500g', qty: 1 }], delivery_date: avail.days[3].date, fulfilment: 'delivery', name: 'X', phone: '9000000001', address: 'Delhi', pincode: '110001' } });
   assert(r.status() === 400 && /West Bengal/.test((await r.json()).error), 'non-WB pincode refused by server');
   const anon = await request.newContext(PROXY ? { proxy: PROXY } : {});
   r = await anon.get(BASE + '/api/admin/orders');
@@ -170,7 +176,14 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   // ---- custom cake ----
   await page.goto(BASE + '/custom');
   await page.getByRole('button', { name: 'Anniversary' }).click();
-  await page.getByLabel('Size or weight').fill('1 kg');
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await page.getByText('Please choose a size for the cake.').waitFor(); log('ok custom cake needs a size');
+  await page.getByRole('radio', { name: '1 kg', exact: true }).click();
+  await page.getByLabel('Eggless').check();
+  await page.getByLabel('Allergy').check();
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await page.getByText('Please tell us which allergy').waitFor(); log('ok allergy box must be filled');
+  await page.getByLabel('Which allergy?').fill('nuts');
   await page.getByLabel('Flavour').fill('Chocolate');
   await page.getByLabel('Design ideas').fill('Gold and white, roses');
   await page.locator('.seg button', { hasText: 'Pickup' }).click();
@@ -183,6 +196,8 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   await page.getByText('Request received').first().waitFor();
   log('custom request', customId);
   await admin.goto(BASE + '/admin/orders/' + customId);
+  await admin.getByText('Eggless, Allergy: nuts').waitFor();
+  await admin.getByText('1 kg', { exact: true }).waitFor(); log('ok owner sees size 1 kg and "Eggless, Allergy: nuts"');
   await admin.getByLabel('Price (₹)').fill('1800');
   await admin.getByRole('button', { name: 'Save price' }).click();
   await admin.locator('.pill', { hasText: 'Waiting for payment' }).waitFor();
@@ -193,11 +208,11 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
 
   // ---- menu editing ----
   await admin.goto(BASE + '/admin/menu/christmas-rum-cake');
-  await admin.getByLabel('Price').first().fill('1100');
+  await admin.getByLabel('Price').nth(2).fill('1100'); // sizes: 150 g, 250 g, 500 g, 1 kg
   await admin.getByRole('button', { name: 'Save' }).click();
   await admin.getByText('Saved').waitFor();
   let menu = await (await page.request.get(BASE + '/api/menu')).json();
-  assert(menu.items.find((i) => i.id === 'christmas-rum-cake').variants[0].price === 1100, 'owner can change the rum cake price');
+  assert(menu.items.find((i) => i.id === 'christmas-rum-cake').variants.find((v) => v.id === '500g').price === 1100, 'owner can change the rum cake 500 g price');
   await admin.goto(BASE + '/admin/menu');
   await admin.screenshot({ path: OUT + '11-admin-menu.png' });
   await admin.goto(BASE + '/admin/settings');
@@ -205,7 +220,7 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   await admin.screenshot({ path: OUT + '12-admin-settings.png', fullPage: true });
   // put the real price back
   await admin.goto(BASE + '/admin/menu/christmas-rum-cake');
-  await admin.getByLabel('Price').first().fill('1000');
+  await admin.getByLabel('Price').nth(2).fill('1000');
   await admin.getByRole('button', { name: 'Save' }).click();
   await admin.getByText('Saved').waitFor();
 
@@ -283,6 +298,10 @@ const assert = (c, m) => { if (!c) throw new Error('ASSERT: ' + m); log('ok', m)
   assert(r.status() === 400, 'Google Calendar address must be https');
   const stats = await (await admin.request.get(BASE + '/api/admin/stats')).json();
   assert(stats.delivered === 1 && stats.to_check >= 1, 'owner numbers: 1 delivered, requests waiting');
+
+  await page.goto(BASE + '/menu?c=savoury');
+  await page.getByRole('button', { name: 'Add Paneer Zingy Parcel' }).click();
+  await page.getByText('Added Paneer Zingy Parcel').waitFor(); log('ok quick add of a one-size item');
 
   await page.goto(BASE + '/about');
   await page.getByRole('heading', { name: 'Manju Rani Ekka' }).waitFor();
